@@ -583,12 +583,7 @@ class PointerTreeParser {
     root.indentLevel = -2;
     root.content = noteText;
 
-    const stack = [];
-    const logicalRoot = new NoteNode();
-    logicalRoot.indentLevel = -1;
-    logicalRoot.kind = root.kind;
-    logicalRoot.size = root.size;
-    stack.push(logicalRoot);
+    const stack = [root];
 
     let lastAddedNode = null;
 
@@ -670,7 +665,7 @@ class PointerTreeParser {
         }
 
         if (stack.length === 0) {
-          stack.push(logicalRoot);
+          stack.push(root);
         }
 
         const parent = stack.at(-1);
@@ -692,13 +687,9 @@ class PointerTreeParser {
       }
     }
 
-    root.children = logicalRoot.children;
-    const resultList = [root];
-    const parsedNodes = [];
-    PointerTreeParser.collectAllNodes(logicalRoot, parsedNodes);
-    resultList.push(...parsedNodes);
-
-    return resultList;
+    const nodes = [];
+    PointerTreeParser.collectAllNodes(root, nodes);
+    return nodes;
   }
 
   // Reads the total byte size and record stride from an array or struct header.
@@ -722,9 +713,7 @@ class PointerTreeParser {
   }
 
   static collectAllNodes(node, flatList) {
-    if (node.indentLevel !== -1) {
-      flatList.push(node);
-    }
+    flatList.push(node);
     for (const child of node.children) {
       PointerTreeParser.collectAllNodes(child, flatList);
     }
