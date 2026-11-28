@@ -755,7 +755,7 @@ export class CodeNote {
         return null;
       }
       if (match.node.kind === NoteKind.ARRAY) {
-        const direct = match.node.atOffset(baseOffset);
+        const direct = match.node.atOffset(baseOffset) ?? { node: match.node, offset: baseOffset };
         if (direct?.node === match.node) {
           direct.offset = baseOffset;
         }
@@ -1095,6 +1095,9 @@ export class CodeNoteSet extends Array {
         return note.note;
       }
       const match = note.resolve([], addr - note.addr);
+      if (match?.node === note.noteNodes[0]) {
+        return note.note;
+      }
       return match ? [match.node.description, match.node.content].filter(Boolean).join("\n") : null;
     }
 
