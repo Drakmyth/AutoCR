@@ -548,9 +548,14 @@ export class ConditionFormatter {
       note = notesLookup.find((n) => (n.contains && n.contains(addrVal)) || n.addr === addrVal);
     }
 
+    return followRedirects ? ConditionFormatter.followNoteRedirects(notesLookup, note) : note;
+  }
+
+  // Follows redirects from an already located note without repeating its address lookup.
+  static followNoteRedirects(notesLookup, note) {
     let redirects = 0;
 
-    while (followRedirects && note && redirects < 5) {
+    while (note && redirects < 5) {
       const text = note.note || "";
       const match = text.match(NOTE_REDIRECT);
 
@@ -587,20 +592,13 @@ export class ConditionFormatter {
     if (!source) {
       return null;
     }
-    const note = NOTE_REDIRECT.test(source.note || "")
-      ? ConditionFormatter.getEffectiveNote(notesLookup, base?.value ?? address)
-      : source;
+    const note = ConditionFormatter.followNoteRedirects(notesLookup, source);
     const offsets = base
       ? [...chainInfo.filter((part) => part.type === "offset").map((part) => part.value), address]
-      : note.noteNodes[0]?.kind === NoteKind.ARRAY
-        ? [address - source.addr]
-        : [];
-    const match = note.resolve(offsets, base ? base.value - source.addr : null);
+      : [];
+    const match = note.resolve(offsets, (base?.value ?? address) - source.addr);
     if (!match) {
       return null;
-    }
-    if (!base && (note.noteNodes[0]?.kind !== NoteKind.ARRAY || match.node === note.noteNodes[0])) {
-      match.offset = address - source.addr;
     }
     return { ...match, note };
   }
