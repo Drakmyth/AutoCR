@@ -65,12 +65,12 @@ describe("array note explanations", () => {
 
   it("does not borrow labels from padding or out-of-bounds elements", () => {
     const notes = notesForArrays();
-    for (const [address, prefix, chain] of [
-      [0x1032, "", []],
-      [0x1040, "", []],
-      [0x60, "I:0xX002000_", [{ type: "base", value: 0x2000 }]],
+    for (const [address, prefix, chain, expectedAlias] of [
+      [0x1032, "", [], "Items +0x32"],
+      [0x1040, "", [], ""],
+      [0x60, "I:0xX002000_", [{ type: "base", value: 0x2000 }], ""],
     ]) {
-      expect(alias(`${prefix}0xH${address.toString(16)}=1`, notes)).toBe("");
+      expect(alias(`${prefix}0xH${address.toString(16)}=1`, notes)).toBe(expectedAlias);
       expect(ConditionFormatter.resolveEnum(1, address, MemSize.BYTE, notes, chain)).toBeNull();
     }
   });

@@ -326,6 +326,34 @@ describe("Util: array note coverage", () => {
   }
 });
 
+describe("Util: direct array note coverage", () => {
+  for (const [offset, missing] of [
+    [8, false],
+    [56, false],
+    [64, true],
+    [12, false],
+  ]) {
+    it(`checks direct offset ${offset} against the containing array`, () => {
+      current.notes.add(new CodeNote(0x1000, "[4x16 bytes] Records\n|0x08: [8-bit] State"));
+      const address = (0x1000 + offset).toString(16).padStart(6, "0");
+      const target = makeAchievement({ logic: `0xH${address}=1_d0xH${address}=0` });
+      const issues = collectFeedbackNames(assess_achievement(target));
+      expect(issues.filter((name) => name === "MISSING_NOTE")).toHaveLength(missing ? 2 : 0);
+    });
+  }
+
+  it("keeps every in-bounds OAM byte in the 228 fixture documented", () => {
+    loadFixtureSet();
+    expect(current.notes.get_text(0x204)).toBe(current.notes.get(0x200).note);
+    for (let address = 0x204; address <= 0x2ff; address++) {
+      expect(current.notes.get_text(address)).toBeTruthy();
+    }
+    const target = makeAchievement({ logic: "0xH000204=1_d0xH0002ff=0" });
+    const issues = collectFeedbackNames(assess_achievement(target));
+    expect(issues).not.toContain("MISSING_NOTE");
+  });
+});
+
 describe("Util: assess_achievement title case", () => {
   it("given a miscased title, flags TITLE_CASE with the suggestion, the changed words and the converter links", () => {
     const issues = titleCaseIssues("Sit On It!");
