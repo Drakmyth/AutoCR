@@ -75,6 +75,15 @@ describe("array note explanations", () => {
     }
   });
 
+  it("does not label a chain reading inside a plain root pointer", () => {
+    const notes = new CodeNoteSet();
+    notes.add(new CodeNote(0x1000, "[32-bit pointer] Root\n+0x04: [8-bit] State\n1 = Ready"));
+    const chain = [{ type: "base", value: 0x1001 }];
+    expect(ConditionFormatter.resolveNote(notes, 4, chain)).toBeNull();
+    expect(ConditionFormatter.resolveEnum(1, 4, MemSize.BYTE, notes, chain)).toBeNull();
+    expect(alias("I:0xX001001_0xH000004=1", notes)).toBe("");
+  });
+
   it("preserves relative element positions through a note redirect", () => {
     const notes = notesForArrays();
     notes.add(new CodeNote(0x4000, "[64 bytes] Reference\nrefer to $0x1000"));

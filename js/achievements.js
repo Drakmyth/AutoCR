@@ -748,6 +748,9 @@ export class CodeNote {
       return null;
     }
     let match = { node: this.noteNodes[0], offset: 0 };
+    if (match.node.kind === NoteKind.POINTER && baseOffset !== null && baseOffset !== 0) {
+      return null;
+    }
     // A chain may start by reading a pointer stored inside a root array.
     if (baseOffset !== null && match.node.kind === NoteKind.ARRAY) {
       match = match.node.atOffset(baseOffset);
