@@ -43,6 +43,23 @@ describe("array code notes", () => {
     });
   }
 
+  for (const [header, size, stride, kind] of [
+    ["[32-bit pointer] Array of 4x16 bytes", 16, 16, NoteKind.POINTER],
+    ["[16 bytes] Description mentions 4x8 bytes", 16, 16, NoteKind.ARRAY],
+    ["Lower 16x8 [10 Bytes; 16bit each]", 10, 10, NoteKind.ARRAY],
+    ["[3x16 bits] Records", 6, 2, NoteKind.ARRAY],
+    ["[4x12 bits] Records", 8, 2, NoteKind.ARRAY],
+    ["[4-byte structure] Record", 4, 4, NoteKind.ARRAY],
+  ]) {
+    it(`parses layout tokens in order for ${header}`, () => {
+      const note = new CodeNote(0, header);
+      expect(note.size).toBe(size);
+      expect(note.noteNodes[0].stride).toBe(stride);
+      expect(note.noteNodes[0].kind).toBe(kind);
+      expect(CodeNote.getSize(header)[1]).toBe(size);
+    });
+  }
+
   it("treats small structs and single-element arrays as arrays, not scalar enums", () => {
     for (const tag of ["4-byte struct", "1x4 bytes"]) {
       const note = new CodeNote(0, `[${tag}] Record\n|0x00: [8-bit] State\n0 = No\n1 = Yes`);

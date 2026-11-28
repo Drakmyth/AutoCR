@@ -508,11 +508,10 @@ class NoteNode {
   // Determines a node's size, kind, and stride from its note text.
   constructor(text = "") {
     const header = text.split(/\r\n|\r|\n/, 1)[0];
-    const array = PointerTreeParser.arrayLayout(header);
-    const [type, size] = CodeNote.getSize(header);
+    const { type, size, stride } = CodeNote.parseSize(header);
     this.size = size;
     const scalar = type !== null || /\bascii\b/i.test(header);
-    this.stride = array?.stride ?? (!scalar && size > 4 ? size : 0);
+    this.stride = stride || (!scalar && size > 4 ? size : 0);
     this.kind = /ptr|pointer/i.test(header)
       ? NoteKind.POINTER
       : this.stride
@@ -688,26 +687,6 @@ class PointerTreeParser {
     return nodes;
   }
 
-  // Reads the total byte size and record stride from an array or struct header.
-  static arrayLayout(text) {
-    const header = text.split(/\r\n|\r|\n/, 1)[0];
-    // Counted layout, e.g. '18x32 bytes': groups 1=count, 2=element length, 3=unit.
-    const match = header.match(/\b(\d+)\s*x\s*(\d+)\s*-?\s*(bytes?|bits?)\b/i);
-    // Single record, e.g. '16-byte struct': groups 1=record length, 2=unit.
-    const struct = header.match(/\b(\d+)\s*-?\s*(bytes?|bits?)\s+struct(?:ure)?\b/i);
-    if (!match && !struct) {
-      return null;
-    }
-    const countLiteral = match ? match[1] : "1";
-    const lengthLiteral = match ? match[2] : struct[1];
-    const unit = match ? match[3] : struct[2];
-    const count = Number(countLiteral);
-    const length = Number(lengthLiteral);
-    const stride = unit.toLowerCase().startsWith("bit") ? Math.ceil(length / 8) : length;
-    const size = count * stride;
-    return count > 0 && stride > 0 && Number.isSafeInteger(size) ? { size, stride } : null;
-  }
-
   static collectAllNodes(node, flatList) {
     flatList.push(node);
     for (const child of node.children) {
@@ -811,16 +790,20 @@ export class CodeNote {
   }
 
   static getSize(note) {
-    const array = PointerTreeParser.arrayLayout(note);
-    if (array) {
-      return [null, array.size];
-    }
+    const { type, size } = CodeNote.parseSize(note);
+    return [type, size];
+  }
+
+  // Reads scalar size and explicit record stride in the order they appear in the header.
+  static parseSize(note) {
     let bytes = 1;
+    let stride = 0;
+    let elementCount = 0;
     let memSize = null;
 
     const sNote = note.split(/\r\n|\r|\n/, 1)[0].toLowerCase();
     if (sNote.length < 4) {
-      return [null, 1];
+      return { type: null, size: 1, stride: 0 };
     }
 
     let bytesFromBits = false;
@@ -893,6 +876,9 @@ export class CodeNote {
           if (bytes === 4 || bytes === 5) {
             memSize = MemSize.MBF32;
           }
+        } else if (word === "struct" || word === "structure") {
+          stride ||= bytes;
+          memSize = null;
         }
       } else if (prevWordIsNumber) {
         const num = +prevWord;
@@ -912,9 +898,20 @@ export class CodeNote {
             wordIsSize = true;
             foundSize = true;
           }
+        } else if (word === "x" && !foundSize) {
+          elementCount = num;
         }
 
-        if (wordIsSize) {
+        if (
+          wordIsSize &&
+          elementCount > 0 &&
+          bytes > 0 &&
+          Number.isSafeInteger(elementCount * bytes)
+        ) {
+          stride = bytes;
+          bytes *= elementCount;
+          memSize = null;
+        } else if (wordIsSize) {
           switch (bytes) {
             case 0:
               bytes = 1;
@@ -963,6 +960,9 @@ export class CodeNote {
         }
       }
 
+      if (wordIsSize || (!wordIsNumber && !["x", " ", "-"].includes(word))) {
+        elementCount = 0;
+      }
       if (word !== " " && word !== "-") {
         prevWordIsSize = wordIsSize;
         prevWordIsNumber = wordIsNumber;
@@ -970,7 +970,7 @@ export class CodeNote {
       }
     }
 
-    return [memSize, bytes];
+    return { type: memSize, size: bytes, stride };
   }
 
   static parseEnumerations(note) {
