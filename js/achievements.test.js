@@ -166,6 +166,17 @@ describe("array code notes", () => {
     expect(note.noteNodes).toEqual([root, ...root.children]);
   });
 
+  it("rejects shifted dereferences into a plain pointer root", () => {
+    const note = new CodeNote(0x1000, "[32-bit pointer] Root\n+0x04: [8-bit] State");
+    const notes = new CodeNoteSet();
+    notes.add(note);
+    expect(note.resolve([4], 0)?.node.description).toBe("[8-bit] State");
+    for (const shift of [-1, 1, 2, 3]) {
+      expect(note.resolve([4], shift)).toBeNull();
+    }
+    expect(notes.get_text(4, [{ type: "base", value: 0x1001 }])).toBeNull();
+  });
+
   it("rejects shifted pointer dereferences inside nested arrays", () => {
     const note = new CodeNote(
       0x1000,
