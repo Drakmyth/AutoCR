@@ -519,8 +519,12 @@ class NoteNode {
         ? NoteKind.ARRAY
         : NoteKind.VALUE;
     // Legacy implicit pointer: a line starts with decoration followed by '+' and a digit.
-    // Noncapturing groups cover the start of the note and each supported line ending.
-    if (this.kind === NoteKind.VALUE && this.size <= 4 && /(?:^|\r|\n)[^\w\r\n]*\+\d/.test(text)) {
+    // Start after a line ending so the header cannot establish child indentation.
+    if (
+      this.kind === NoteKind.VALUE &&
+      this.size <= 4 &&
+      /(?:\r\n|\r|\n)[^\w\r\n]*\+\d/.test(text)
+    ) {
       this.kind = NoteKind.POINTER;
     }
   }
@@ -600,7 +604,7 @@ class PointerTreeParser {
     // ASCII '|' is excluded because it marks array fields, not decorative indentation.
     const prefixStripRegex = /^([.+\s\u2500-\u257F]+)/;
 
-    for (let i = 0; i < lines.length; i++) {
+    for (let i = 1; i < lines.length; i++) {
       // trimEnd instead of trim ensures leading spaces/visual depth are preserved for the regex
       const line = lines[i].trimEnd();
       if (!line) {
