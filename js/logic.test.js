@@ -132,6 +132,36 @@ describe("array note explanations", () => {
     expect(text).toContain("TEST");
   });
 
+  for (const label of ["Region", "Serial", "Text", "String"]) {
+    for (const indirect of [false, true]) {
+      it(`recognizes ${label} byte buffers in ${indirect ? "pointer fields" : "direct notes"}`, () => {
+        const notes = new CodeNoteSet();
+        const header = `[8 bytes] ${label}`;
+        notes.add(
+          new CodeNote(0x1000, indirect ? `[32-bit pointer] Root\n+0x08: ${header}` : header),
+        );
+        const text = explain(
+          indirect ? "I:0xX001000_0xX000008=1414743380" : "0xX001000=1414743380",
+          notes,
+        );
+        expect(text).toContain("TEST");
+        expect(text).toContain("String at");
+      });
+    }
+  }
+
+  for (const header of [
+    "[2x8 bytes] Serial records",
+    "[8-byte struct] Serial record",
+    "[32-bit pointer] Serial buffer",
+  ]) {
+    it(`does not interpret the container ${header} as a string`, () => {
+      const notes = new CodeNoteSet();
+      notes.add(new CodeNote(0x1000, header));
+      expect(explain("0xX001000=1414743380", notes)).not.toContain("String at");
+    });
+  }
+
   for (const [header, size] of [
     ["double", MemSize.DBL32],
     ["MBF40", MemSize.MBF32],

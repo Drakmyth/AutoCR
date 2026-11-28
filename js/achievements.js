@@ -504,12 +504,14 @@ class NoteNode {
   kind = NoteKind.VALUE;
   stride = 0;
   fieldPrefix = null;
+  hasExplicitLayout = false;
 
   // Determines a node's size, kind, and stride from its note text.
   constructor(text = "") {
     const header = text.split(/\r\n|\r|\n/, 1)[0];
     const { type, size, stride } = CodeNote.parseSize(header);
     this.size = size;
+    this.hasExplicitLayout = stride > 0;
     const scalar = type !== null || /\bascii\b/i.test(header);
     this.stride = stride || (!scalar && size > 4 ? size : 0);
     this.kind = /ptr|pointer/i.test(header)
