@@ -1316,11 +1316,16 @@ class AsciiStringProcessor extends LogicProcessor {
       addressVal,
       ctx.buildChainInfo(index),
     );
-    if (!match || match.node.kind !== NoteKind.VALUE) {
+    if (
+      !match ||
+      match.node.kind === NoteKind.POINTER ||
+      (match.node.kind === NoteKind.ARRAY &&
+        (match.node.hasExplicitLayout || match.node.children.length))
+    ) {
       return "";
     }
     return match.node.description === "Full Note"
-      ? match.node.content
+      ? match.node.content.split(/\r\n|\r|\n/, 1)[0]
       : match.node.description || match.node.content || "";
   }
 
