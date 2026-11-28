@@ -140,6 +140,15 @@ describe("array code notes", () => {
     expect(note.resolve([4])?.node.description).toContain("After");
   });
 
+  it("uses the returned root for implicit negative fields and parent references", () => {
+    const note = new CodeNote(0, "[32-bit] Player\n-0x04: [8-bit] Before");
+    const root = note.noteNodes[0];
+    expect(root.kind).toBe(NoteKind.POINTER);
+    expect(note.resolve([-4])?.node.description).toBe("[8-bit] Before");
+    expect(root.children[0].parent).toBe(root);
+    expect(note.noteNodes).toEqual([root, ...root.children]);
+  });
+
   it("rejects shifted pointer dereferences inside nested arrays", () => {
     const note = new CodeNote(
       0x1000,
