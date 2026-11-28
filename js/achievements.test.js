@@ -114,6 +114,21 @@ describe("array code notes", () => {
     expect(notes.get_text(8, [{ type: "base", value: 0x1020 }])).toBeNull();
   });
 
+  for (const eol of ["\n", "\r\n", "\r"]) {
+    it(`does not infer a pointer from the header with ${JSON.stringify(eol)} endings`, () => {
+      const note = new CodeNote(
+        0x1f28,
+        [
+          "--- +00 | Yellow Switch Palace [8bit]",
+          "------ 00 | Not activated",
+          "------ 01 | Activated",
+        ].join(eol),
+      );
+      expect(note.isProbablePointer()).toBe(false);
+      expect(note.noteNodes[0].children).toHaveLength(0);
+    });
+  }
+
   it("preserves ptr headers and signed pointer fields", () => {
     const note = new CodeNote(
       0x1000,
