@@ -188,6 +188,17 @@ describe("array code notes", () => {
     }
   });
 
+  it("preserves nested context when rejecting a shorter prose prefix", () => {
+    const note = new CodeNote(
+      0,
+      "[32-bit pointer] Root\n+0x00: [32-bit pointer] Nested\n++0x04: [8-bit] First\n|0 = note\n++0x08: [8-bit] Second",
+    );
+    expect(field(note, [0, 4])).toBe("[8-bit] First");
+    expect(field(note, [0, 8])).toBe("[8-bit] Second");
+    expect(note.resolve([0, 4]).node.content).toContain("|0 = note");
+    expect(note.noteNodes[0].children).toHaveLength(1);
+  });
+
   it("rejects malformed offsets and fields below scalar values", () => {
     const note = new CodeNote(
       0,

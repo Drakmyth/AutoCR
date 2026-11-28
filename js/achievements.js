@@ -608,23 +608,26 @@ class PointerTreeParser {
 
       const match = line.match(offsetRegex);
       let isNode = false;
+      let parentIndex = stack.length - 1;
 
       if (match) {
         const rawPrefix = match[1];
         const prefix = rawPrefix.replace(/-$/, "+");
         const marker = prefix.at(-1);
         if (marker === "+" || marker === "|") {
-          while (stack.length > 1 && stack.at(-1).indentLevel >= prefix.length) {
-            stack.pop();
+          while (parentIndex > 0 && stack[parentIndex].indentLevel >= prefix.length) {
+            parentIndex--;
           }
-          const parent = stack.at(-1);
-          if (parent.kind === NoteKind.VALUE && marker === "+" && parent.size <= 4) {
-            parent.kind = NoteKind.POINTER;
-          }
+          const parent = stack[parentIndex];
+          const inferredPointer =
+            parent.kind === NoteKind.VALUE && marker === "+" && parent.size <= 4;
           isNode =
-            parent.kind !== NoteKind.VALUE &&
+            (parent.kind !== NoteKind.VALUE || inferredPointer) &&
             (parent.fieldPrefix === null || parent.fieldPrefix === prefix);
           if (isNode) {
+            if (inferredPointer) {
+              parent.kind = NoteKind.POINTER;
+            }
             parent.fieldPrefix = prefix;
           }
         }
@@ -660,14 +663,7 @@ class PointerTreeParser {
         node.indentLevel = indent;
 
         // Tree Construction
-        while (stack.length > 0 && stack.at(-1).indentLevel >= indent) {
-          stack.pop();
-        }
-
-        if (stack.length === 0) {
-          stack.push(root);
-        }
-
+        stack.length = parentIndex + 1;
         const parent = stack.at(-1);
         node.parent = parent;
         parent.children.push(node);
