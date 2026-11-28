@@ -91,6 +91,39 @@ describe("array note explanations", () => {
     expect(ConditionFormatter.resolveEnum(1, 0x4030, MemSize.BYTE, notes)).toBe("Ready");
   });
 
+  it("looks up each redirect address once and retains source-relative offsets", () => {
+    const notes = notesForArrays();
+    notes.add(new CodeNote(0x4000, "[64 bytes] Reference\nrefer to $0x1000"));
+    const addresses = [];
+    const lookup = {
+      get(address) {
+        addresses.push(address);
+        return notes.get(address);
+      },
+    };
+    const match = ConditionFormatter.resolveNote(lookup, 0x4034);
+    expect(match.node.description).toContain("Flags");
+    expect(match.offset).toBe(0);
+    expect(addresses).toEqual([0x4034, 0x1000]);
+    notes.add(new CodeNote(0x1000, "[4x16 bytes] Records"));
+    expect(alias("0xH004030=1", notes)).toBe("Records +0x30");
+  });
+
+  it("bounds redirect cycles without repeating the initial lookup", () => {
+    const notes = new CodeNoteSet();
+    notes.add(new CodeNote(0x1000, "[64 bytes] First\nrefer to $0x4000"));
+    notes.add(new CodeNote(0x4000, "[64 bytes] Second\nrefer to $0x1000"));
+    const addresses = [];
+    const lookup = {
+      get(address) {
+        addresses.push(address);
+        return notes.get(address);
+      },
+    };
+    expect(ConditionFormatter.resolveNote(lookup, 0x4030).offset).toBe(48);
+    expect(addresses).toHaveLength(6);
+  });
+
   it("recognizes an ASCII field in a later array record", () => {
     const notes = new CodeNoteSet();
     notes.add(new CodeNote(0x1000, "[2x8 bytes] Profiles\n|0x00: [ASCII, 4 bytes] Serial"));

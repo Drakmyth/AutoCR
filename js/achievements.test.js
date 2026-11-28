@@ -263,6 +263,18 @@ describe("array code notes", () => {
     expect(block.isProbablePointer()).toBe(false);
   });
 
+  it("owns offsets for direct scalar, raw block, and repeated field reads", () => {
+    const scalar = new CodeNote(0x1000, "[double] Value");
+    const raw = new CodeNote(0x1000, "[4x16 bytes] Records");
+    const structured = new CodeNote(0x1000, inventory);
+    expect(scalar.resolve([], 4)?.offset).toBe(4);
+    expect(raw.resolve([], 48)?.offset).toBe(48);
+    expect(structured.resolve([], 52)?.node.description).toBe("[16-bit] Quantity");
+    expect(structured.resolve([], 53)?.offset).toBe(1);
+    expect(raw.resolve([], 64)).toBeNull();
+    expect(scalar.resolve([], -1)).toBeNull();
+  });
+
   it("uses repeated fields for both direct and indirect missing-note lookups", () => {
     const notes = new CodeNoteSet();
     notes.add(new CodeNote(0x1000, inventory));

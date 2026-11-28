@@ -742,12 +742,25 @@ export class CodeNote {
   }
 
   // Resolves pointer-chain offsets to a documented field.
-  // baseOffset selects a pointer stored inside a root array.
+  // baseOffset locates the initial read within the root note.
   resolve(offsets = [], baseOffset = null) {
     if (!this.noteNodes.length) {
       return null;
     }
     let match = { node: this.noteNodes[0], offset: 0 };
+    if (!offsets.length && baseOffset !== null) {
+      if (baseOffset < 0 || baseOffset >= this.size) {
+        return null;
+      }
+      if (match.node.kind === NoteKind.ARRAY) {
+        const direct = match.node.atOffset(baseOffset);
+        if (direct?.node === match.node) {
+          direct.offset = baseOffset;
+        }
+        return direct;
+      }
+      return { node: match.node, offset: baseOffset };
+    }
     if (match.node.kind === NoteKind.POINTER && baseOffset !== null && baseOffset !== 0) {
       return null;
     }
@@ -1079,7 +1092,7 @@ export class CodeNoteSet extends Array {
       if (note.noteNodes[0]?.kind !== NoteKind.ARRAY) {
         return note.note;
       }
-      const match = note.resolve([addr - note.addr]);
+      const match = note.resolve([], addr - note.addr);
       return match ? [match.node.description, match.node.content].filter(Boolean).join("\n") : null;
     }
 
