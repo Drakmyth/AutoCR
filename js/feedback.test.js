@@ -354,6 +354,48 @@ describe("Util: direct array note coverage", () => {
   });
 });
 
+describe("Util: inferred pointer feedback", () => {
+  for (const [text, inferred, warns] of [
+    ["Player - Powerup [2 Bytes]\n--- +00 | Mario [8bit]\n--- +01 | Luigi [8bit]", true, true],
+    ["[32-bit] Player\n+0x04: [8-bit] Pointer flags", true, true],
+    ["[32-bit] Player\r+0x04: [8-bit] State", true, true],
+    ["[32-bit pointer] Player\n+0x04: [8-bit] State", false, true],
+    ["[32-bit ptr] Player\n+0x04: [8-bit] State", false, true],
+    ["[32-bit] PlayerPtr\n+0x04: [8-bit] State", false, true],
+    ["[8-bit] State", false, false],
+    ["[2x8 bytes] Records\n|0x04: [8-bit] State", false, false],
+    ["", false, false],
+    ["--- +00 | Yellow Switch Palace [8bit]\n------ 00 | Not activated", false, false],
+  ]) {
+    it(`explains only inferred pointers for ${JSON.stringify(text)}`, () => {
+      const note = new CodeNote(0x1000, text);
+      current.notes.add(note);
+      expect(note.isInferredPointer()).toBe(inferred);
+      const report = assess_achievement(makeAchievement({ logic: "0xH001000=2" }));
+      const issues = report.issues
+        .flat()
+        .filter((issue) => issue.type === Feedback.POINTER_COMPARISON);
+      expect(issues).toHaveLength(warns ? 1 : 0);
+      if (warns) {
+        if (inferred) {
+          expect(issues[0].detail).toContain("plus-prefixed fields");
+          expect(issues[0].detail).toContain("inline array/struct notation");
+        } else {
+          expect(issues[0].detail).toBeNull();
+        }
+      }
+    });
+  }
+
+  for (const logic of ["0xH001000=0", "0xH001000=0xH001004", "I:0xX001000_0xH000004=1"]) {
+    it(`does not add a pointer comparison warning for ${logic}`, () => {
+      current.notes.add(new CodeNote(0x1000, "[32-bit] Player\n+0x04: [8-bit] State"));
+      const issues = collectFeedbackNames(assess_achievement(makeAchievement({ logic })));
+      expect(issues).not.toContain("POINTER_COMPARISON");
+    });
+  }
+});
+
 describe("Util: assess_achievement title case", () => {
   it("given a miscased title, flags TITLE_CASE with the suggestion, the changed words and the converter links", () => {
     const issues = titleCaseIssues("Sit On It!");

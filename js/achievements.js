@@ -505,6 +505,7 @@ class NoteNode {
   stride = 0;
   fieldPrefix = null;
   hasExplicitLayout = false;
+  isExplicitPointer = false;
 
   // Determines a node's size, kind, and stride from its note text.
   constructor(text = "") {
@@ -514,7 +515,8 @@ class NoteNode {
     this.hasExplicitLayout = stride > 0;
     const scalar = type !== null || /\bascii\b/i.test(header);
     this.stride = stride || (!scalar && size > 4 ? size : 0);
-    this.kind = /ptr|pointer/i.test(header)
+    this.isExplicitPointer = /ptr|pointer/i.test(header);
+    this.kind = this.isExplicitPointer
       ? NoteKind.POINTER
       : this.stride
         ? NoteKind.ARRAY
@@ -805,6 +807,10 @@ export class CodeNote {
 
   isProbablePointer() {
     return this.noteNodes[0]?.kind === NoteKind.POINTER;
+  }
+
+  isInferredPointer() {
+    return this.isProbablePointer() && !this.noteNodes[0].isExplicitPointer;
   }
 
   static getSize(note) {
