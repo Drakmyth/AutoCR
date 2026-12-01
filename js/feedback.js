@@ -1328,7 +1328,11 @@ function* check_pointers(logic) {
         req.rhs.type === ReqType.VALUE &&
         req.rhs.value !== 0
       ) {
-        const detail = note.isInferredPointer() ? INFERRED_POINTER_DETAIL : null;
+        const detail = note.isInferredPointer() ? (
+          <ul>
+            <li>{INFERRED_POINTER_DETAIL}</li>
+          </ul>
+        ) : null;
         yield new Issue(Feedback.POINTER_COMPARISON, req, detail);
       }
     }
