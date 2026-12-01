@@ -378,8 +378,11 @@ describe("Util: inferred pointer feedback", () => {
       expect(issues).toHaveLength(warns ? 1 : 0);
       if (warns) {
         if (inferred) {
-          expect(issues[0].detail).toContain("plus-prefixed fields");
-          expect(issues[0].detail).toContain("inline array/struct notation");
+          const html = renderToStaticMarkup(issues[0].detail);
+          expect(html).toStartWith("<ul><li>");
+          expect(html).toEndWith("</li></ul>");
+          expect(html).toContain("plus-prefixed fields");
+          expect(html).toContain("inline array/struct notation");
         } else {
           expect(issues[0].detail).toBeNull();
         }
