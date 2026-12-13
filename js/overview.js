@@ -559,12 +559,8 @@ function LogicGroup({ group, gi, logic, issues, showAliases, collapseAddAddress 
 
         // Calculate context for the NEXT row, even if this one is hidden
         if (isAddAddress) {
-          // If starting a chain with an address that lacks a code note, assume Array Indexing (Index + Base).
-          // Do not add the Index to the chain context, so the Base (next line) resolves as a direct address.
           const isArrayIndexing =
-            chain_context.length === 0 &&
-            (!req.lhs.type.addr ||
-              !ConditionFormatter.getEffectiveNote(current.notes, req.lhs.value));
+            chain_context.length === 0 && ConditionFormatter.isIndexOperand(current.notes, req.lhs);
 
           if (!isArrayIndexing) {
             if (chain_context.length === 0 && req.lhs.type.addr) {

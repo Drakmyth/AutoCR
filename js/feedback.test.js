@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { Achievement, AchievementSet, CodeNote, CodeNoteSet } from "./achievements";
 import { Feedback, assess_achievement, assess_leaderboard } from "./feedback";
-import { Logic } from "./logic";
+import { ConditionFormatter, Logic } from "./logic";
 import { current } from "./state";
 
 const FIXTURE_ROOT = new URL("../test/fixtures/", import.meta.url);
@@ -300,6 +300,37 @@ describe("Util: assess_achievement", () => {
       expect(collectDeltaFeedbackNames(report)).toEqual(["IMPROPER_DELTA"]);
     });
   });
+});
+
+describe("Util: indexed pointer notes", () => {
+  for (const [indexNote, leafNote, missing] of [
+    ["[32-bit] Slot", true, 0],
+    ["[32-bit] Slot", false, 1],
+    [null, true, 2],
+  ]) {
+    it(`checks the indexed chain with ${indexNote ?? "no index note"} and leaf note ${leafNote}`, () => {
+      if (indexNote) {
+        current.notes.add(new CodeNote(0x100, indexNote));
+      }
+      current.notes.add(
+        new CodeNote(0x2000, `[32-bit pointer] Player${leafNote ? "\n+0x04: [8-bit] State" : ""}`),
+      );
+      const target = makeAchievement({ logic: "I:0xX000100*4_I:0xX002000_0xH000004=1" });
+      const issues = collectFeedbackNames(assess_achievement(target));
+      expect(issues.filter((name) => name === "MISSING_NOTE")).toHaveLength(missing);
+      const alias = ConditionFormatter.resolveAlias(
+        "0x000004",
+        target.logic.groups[0],
+        2,
+        current.notes,
+      );
+      if (indexNote && leafNote) {
+        expect(alias).toContain("State");
+      } else {
+        expect(alias).toBe("");
+      }
+    });
+  }
 });
 
 describe("Util: assess_achievement title case", () => {

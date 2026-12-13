@@ -544,6 +544,14 @@ function parseHex(s) {
 }
 
 export class ConditionFormatter {
+  static isIndexOperand(notesLookup, operand) {
+    if (!operand?.type.addr) {
+      return true;
+    }
+    const note = ConditionFormatter.getEffectiveNote(notesLookup, operand.value);
+    return !!note && !note.isProbablePointer();
+  }
+
   // Helper to resolve "refer to $0x..." redirects
   static getEffectiveNote(notesLookup, addrVal) {
     // Safety check for notesLookup type
@@ -766,7 +774,7 @@ export class ConditionFormatter {
         if (prevCond && prevCond.flag && prevCond.flag.name === "AddAddress") {
           // Push to start to maintain top-to-bottom order
           chainStack.unshift({
-            isMem: prevCond.lhs.type && prevCond.lhs.type.addr,
+            operand: prevCond.lhs,
             value: prevCond.lhs.value,
           });
           scan--;
@@ -775,22 +783,11 @@ export class ConditionFormatter {
         }
       }
 
-      // Remove Array Indexing (AddAddresses with no note)
-      while (chainStack.length > 1) {
-        const first = chainStack[0];
-        const baseAddrNum = parseHex(LogicFormatter.normalizeAddress(first.value));
-        if (!first.isMem || !ConditionFormatter.getEffectiveNote(notesLookup, baseAddrNum)) {
-          chainStack.shift();
-        } else {
-          break;
-        }
-      }
-      if (chainStack.length === 1) {
-        const first = chainStack[0];
-        const baseAddrNum = parseHex(LogicFormatter.normalizeAddress(first.value));
-        if (!first.isMem || !ConditionFormatter.getEffectiveNote(notesLookup, baseAddrNum)) {
-          chainStack.shift();
-        }
+      while (
+        chainStack.length &&
+        ConditionFormatter.isIndexOperand(notesLookup, chainStack[0].operand)
+      ) {
+        chainStack.shift();
       }
 
       if (chainStack.length > 0) {
